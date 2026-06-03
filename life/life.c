@@ -1,76 +1,63 @@
 #include "life.h"
 #include <stdio.h>
 
-int init_game(t_game *game,char *argv[])
+
+static void init_game(t_game *game,char *argv[])
 {
     game->width = atoi(argv[1]);
     game->height = atoi(argv[2]);
     game->itorator = atoi(argv[3]);
-    game->i = 0;
-    game->j = 0;
-    game->alive = 'O';
-    game->dead = ' ';
-    game->draw = 0;
-    game->board = (char **)malloc((game->height) * sizeof(char *));
-    if(!game->board)
-        return(-1);
+    game->board = malloc(game->height * sizeof(char *));
     for(int i = 0;i < game->height;i++)
     {
-        game->board[i] = (char *)malloc((game->width) * sizeof(char ));
-        if(!game->board[i])
-        {
-            free_board(game);
-            return(-1);
-        }
+        game->board[i] = malloc(game->height * sizeof(char));
         for(int j = 0;j < game->width;j++)
         {
-            game->board[i][j] = 'a';
+            game->board[i][j] = ' ';
         }
     }
-    return(0);
 }
 
-void fill_board(t_game *game)
+static void fill_board(t_game *game)
 {
     char buffer;
-    while(read(STDIN_FILENO,&buffer,1) == 1)
+    int i = 0;
+    int j = 0;
+    bool draw = false;
+    while(read(0,&buffer,1) == 1)
     {
-        int flag = 0;
         switch(buffer)
         {
         case 'w':
-            if(game->i > 0)
-                game->i--;
+        {
+            if(i > 0)
+                i--;
             break;
+        }
         case 's':
-            if(game->i < game->height - 1)
-                game->i++;
+            if(i < game->height - 1)
+                i++;
             break;
         case 'a':
-            if(game->j > 0)
-                game->j--;
+            if(j > 0)
+                j--;
             break;
         case 'd':
-            if(game->j < game->width - 1)
-                game->j++;
+            if(j < game->width - 1)
+                j++; 
             break;
         case 'x':
-            game->draw = !(game->draw);
+            draw = !draw;
             break;
         default:
-            flag = 1;
-            break;
+            continue;
         }
-        if(game->draw && (flag == 0))
-        {
-            if((game->i >= 0) && (game->i < game->height) && (game->j >= 0) && (game->j < game->width))
-                game->board[game->i][game->j] = game->alive;
-        }
+        if(draw && i >= 0 && j >= 0 && i < game->height && j < game->width)
+            game->board[i][j] = 'O';
     }
 }
 
-
-void print_game(t_game *game)
+static void draw_board(t_game *game)
 {
     for(int i = 0;i < game->height;i++)
     {
@@ -82,80 +69,61 @@ void print_game(t_game *game)
     }
 }
 
-void free_board(t_game *game)
+static int numneigh(t_game *game,int i,int j)
 {
-    if(game->board)
-    {
-        for(int i = 0;i < game->height;i++)
-        {
-            if(game->board[i])
-                free(game->board[i]);
-        }
-        free(game->board);
-    }
-}
-
-int find_neighbour(t_game *game,int i,int j)
-{
-    int count = 0;
+    int result = 0;
     for(int di = -1;di < 2;di++)
     {
         for(int dj = -1;dj < 2;dj++)
         {
             if(di == 0 && dj == 0)
                 continue;
-            int ni = di + i;
-            int nj = dj + j;
-            if((ni >= 0) && (ni < game->height) && (nj >= 0) && (nj < game->height))
-                if(game->board[ni][nj] == game->alive)
-                    count++;
+            int ni = i + di;
+            int nj = j + dj;
+            if(ni >= 0 && nj >= 0 && nj < game->height && nj < game->width)
+                if(game->board[i][j] == 'O')
+                    result++;
         }
     }
-    return(count);
+    return(result);
 }
 
-int play(t_game *game)
+static void play_game(t_game *game)
 {
-    char** temp = (char**)malloc((game->height) * sizeof(char *));
-    if(!temp)
-        return(-1);
+    char** temp = malloc(game->height * sizeof(char *));
     for(int i = 0;i < game->height;i++)
     {
-        temp[i] = (char *)malloc((game->width) * sizeof(char));
-        if(!temp[i])
-        {
-            for(int k = 0;k < i;k++)
-            {
-                free(temp[i]);
-            }
-            free(temp);
-            return(-1);
-        }
+        temp[i] = malloc(game->width * sizeof(char));
     }
     for(int i = 0;i < game->height;i++)
     {
         for(int j = 0;j < game->width;j++)
         {
-            int neighbour = find_neighbour(game,i,j);
-            if(game->board[i][j] == game->alive)
+            int neigh = numneigh(game,i,j);
+            if(game->board[i][j] == 'O')
             {
-                if(neighbour == 2 || neighbour == 3)
-                    temp[i][j] = game->alive;
+                if(neigh == 2 || neigh == 3)
+                {
+                    temp[i][j] = 'O';
+                }
                 else
-                    temp[i][j] = game->dead;
+                {
+                    temp[i][j] = ' ';
+                }
             }
             else
             {
-                if(neighbour == 3)
-                    temp[i][j] = game->alive;
+                if(neigh == 3)
+                {
+                    temp[i][j] = 'O';
+                }
                 else
-                    temp[i][j] = game->dead;
+                {
+                    temp[i][j] = ' ';
+                }
             }
         }
     }
-    free_board(game);
-    game->board = temp;
-    return(0);
 }
 
 int main(int argc,char *argv[])
@@ -165,21 +133,12 @@ int main(int argc,char *argv[])
 
     t_game game;
 
-    if(init_game(&game,argv) == -1)
-        return(1);
-
+    init_game(&game,argv);
     fill_board(&game);
-
-    print_game(&game);
-
     for(int i = 0;i < game.itorator;i++)
     {
-        if(play(&game) == -1)
-        {
-            free_board(&game);
-            return(1);
-        }
+        play_game(&game);
     }
-    print_board(&game);
-    free_board(&game);
+    draw_board(&game);
+
 }
